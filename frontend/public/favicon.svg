@@ -1,0 +1,47 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512">
+  <defs>
+    <linearGradient id="grad" x1="0%" y1="0%" x2="100%" y2="100%">
+      <stop offset="0%" stop-color="#00c6ff" />
+      <stop offset="35%" stop-color="#0072ff" />
+      <stop offset="70%" stop-color="#7000ff" />
+      <stop offset="100%" stop-color="#c100ff" />
+    </linearGradient>
+    <filter id="glow" x="-10%" y="-10%" width="120%" height="120%">
+      <feGaussianBlur stdDeviation="4" result="blur" />
+      <feComposite in="SourceGraphic" in2="blur" operator="over" />
+    </filter>
+  </defs>
+
+  <!-- 1. Shield Outline with Gradient -->
+  <path d="M256,52 C148,90 130,166 130,258 C130,366 256,454 256,454 C256,454 382,366 382,258 C382,166 364,90 256,52 Z" 
+        fill="none" 
+        stroke="url(#grad)" 
+        stroke-width="26" 
+        stroke-linejoin="round" 
+        filter="url(#glow)" />
+
+  <!-- 2. Lock Shackle (White Arch) -->
+  <path d="M256,160 C222,160 202,185 202,216 L202,245 L310,245 L310,216 C310,185 290,160 256,160 Z" 
+        fill="none" 
+        stroke="#ffffff" 
+        stroke-width="18" 
+        stroke-linecap="round" />
+
+  <!-- 3. Lock Body (Gradient Rounded Rect) -->
+  <rect x="180" y="235" width="152" height="125" rx="20" fill="url(#grad)" filter="url(#glow)" />
+
+  <!-- 4. Keyhole (White cutout shape in body) -->
+  <circle cx="256" cy="285" r="13" fill="#ffffff" />
+  <polygon points="250,293 262,293 266,322 246,322" fill="#ffffff" />
+
+  <!-- 5. Digital Dissolve Pixels (Gradient Floating Blocks on Right) -->
+  <rect x="352" y="244" width="14" height="14" fill="url(#grad)" rx="2" />
+  <rect x="368" y="262" width="18" height="18" fill="url(#grad)" rx="2" />
+  <rect x="388" y="284" width="12" height="12" fill="url(#grad)" rx="2" />
+  <rect x="372" y="302" width="16" height="16" fill="url(#grad)" rx="2" />
+  <rect x="390" y="322" width="10" height="10" fill="url(#grad)" rx="1.5" />
+  <rect x="354" y="336" width="16" height="16" fill="url(#grad)" rx="2.5" />
+  <rect x="376" y="356" width="12" height="12" fill="url(#grad)" rx="2" />
+  <rect x="404" y="304" width="8" height="8" fill="url(#grad)" opacity="0.8" rx="1.5" />
+  <rect x="342" y="280" width="10" height="10" fill="url(#grad)" rx="1.5" />
+</svg>

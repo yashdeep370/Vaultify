@@ -1,0 +1,27 @@
+# Virtual environment
+venv/
+.venv/
+ENV/
+
+# Python cache
+__pycache__/
+*.pyc
+*.pyo
+*.pyd
+.pytest_cache/
+
+# Local databases
+*.db
+vault.db
+test_vault.db
+
+# Secrets / Config
+.env
+.env.*
+
+# Local email sandbox
+sent_emails/
+
+# OS specific files
+.DS_Store
+Thumbs.db
