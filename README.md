@@ -1,6 +1,6 @@
-# Vaultify — Cinematic Credential Vault
+# Vaultify 
 
-Vaultify is an ultra-secure, premium, and glassmorphic Credential Manager. It secures sensitive accounts with zero-knowledge architecture, utilizing AES-256-GCM encryption client-safe interfaces, multi-factor authentication (2FA), activity logging, secure resource sharing, security dashboards, emergency recovery, and Google OAuth2 integration.
+Vaultify is an ultra-secure, premium, and Credential Manager. It secures sensitive accounts with zero-knowledge architecture, utilizing AES-256-GCM encryption client-safe interfaces, multi-factor authentication (2FA), activity logging, secure resource sharing, security dashboards, emergency recovery, and Google OAuth2 integration.
 
 ---
 
