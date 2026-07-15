@@ -30,7 +30,9 @@ export default function CredentialForm({ isOpen, onClose, onSaveSuccess, credent
       setUrl(credentialToEdit.url || "");
       setUsername(credentialToEdit.username || "");
       setEmail(credentialToEdit.email || "");
-      setPassword(credentialToEdit.password || "");
+      // Existing passwords are not prefetched; leaving the field blank keeps
+      // the current password unchanged.
+      setPassword("");
       setNotes(credentialToEdit.notes || "");
       setTags(credentialToEdit.tags || "");
     } else {
@@ -59,7 +61,8 @@ export default function CredentialForm({ isOpen, onClose, onSaveSuccess, credent
       url: url || undefined,
       username,
       email: email || undefined,
-      password,
+      // On edit, an empty field means "keep the current password"
+      password: password || undefined,
       notes: notes || undefined,
       tags: tags || undefined,
     };
@@ -198,8 +201,8 @@ export default function CredentialForm({ isOpen, onClose, onSaveSuccess, credent
                 </span>
                 <input
                   type={showPassword ? "text" : "password"}
-                  required
-                  placeholder="••••••••••••••••"
+                  required={!credentialToEdit}
+                  placeholder={credentialToEdit ? "Leave blank to keep current password" : "••••••••••••••••"}
                   value={password}
                   onChange={(e) => setPassword(e.target.value)}
                   className="w-full pl-9 pr-24 py-2 rounded-xl glass-input text-xs font-mono"

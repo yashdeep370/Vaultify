@@ -1,18 +1,22 @@
 # Vaultify 
 
-Vaultify is an ultra-secure, premium, and Credential Manager. It secures sensitive accounts with zero-knowledge architecture, utilizing AES-256-GCM encryption client-safe interfaces, multi-factor authentication (2FA), activity logging, secure resource sharing, security dashboards, emergency recovery, and Google OAuth2 integration.
+Vaultify is a premium, glassmorphic Credential Manager. Stored passwords are encrypted at rest with AES-256-GCM (server-managed master key), protected by Argon2 master-password hashing, multi-factor authentication (2FA), rate-limited auth endpoints, httpOnly cookie sessions, activity logging, secure resource sharing, security dashboards, emergency recovery, and Google OAuth2 integration.
+
+> **Security model (honest version):** Vaultify performs *server-side* encryption. The API server holds the master `ENCRYPTION_KEY` and decrypts credentials on demand, so anyone controlling the server and its key can read vault contents. This is **not** a zero-knowledge design (where keys are derived client-side from the master password and the server only ever sees ciphertext). Treat the server and its environment secrets accordingly.
 
 ---
 
 ## 🚀 Key Features
 
-* **Zero-Knowledge Encryption**: Sensitive data is encrypted before storage using standard AES-256-GCM encryption keys.
+* **Encryption at Rest**: Credential passwords are encrypted with AES-256-GCM (unique nonce per write) before storage; plaintext is never included in bulk API listings — each password is revealed on demand and the access is audit-logged.
+* **Hardened Sessions**: JWTs delivered as httpOnly cookies (not readable by JS), revoked automatically on password reset via token versioning.
+* **Brute-Force Protection**: Login, 2FA, and OTP endpoints are rate limited per IP and per account.
 * **Premium Glassmorphic UI**: Sleek, modern, and dark-themed React SPA styled with Tailwind CSS and premium micro-interactions.
-* **Two-Factor Authentication (2FA)**: High-security enrollment with TOTP codes compatible with Google Authenticator, Duo, etc.
+* **Two-Factor Authentication (2FA)**: TOTP codes compatible with Google Authenticator, Duo, etc. — also required for password resets on 2FA-enabled accounts.
 * **Security Auditing Dashboard**: Scans all credentials for password strength, aging, and duplication to generate a live Security Score.
 * **Granular Shared Vaults**: Securely share login credentials with trusted colleagues under View-Only or Co-Owner permissions.
 * **Emergency Custody Access**: Nominate emergency contacts who can request claim access to your vault after a customizable fallback waiting period (vetoable by the owner).
-* **Google OAuth2 Integration**: Instant register and login through Google workspace accounts.
+* **Google OAuth2 Integration**: Sign-in via Google with CSRF `state` validation; the session is established through a short-lived one-time code exchange, never a token in the URL.
 
 ---
 
@@ -90,23 +94,36 @@ Ensure you have the following prerequisites installed:
 
 ## 🔑 Environment Variables (`backend/.env`)
 
-Create a `.env` file in the `backend/` directory to configure credentials:
+Create a `.env` file in the `backend/` directory to configure credentials.
+
+**Never reuse example/published values for secrets.** Generate your own:
+
+```bash
+# JWT signing key
+python -c "import secrets; print(secrets.token_urlsafe(64))"
+# AES-256 master key (32 random bytes, base64)
+python -c "import os, base64; print(base64.b64encode(os.urandom(32)).decode())"
+```
 
 ```ini
-# JWT configuration
-SECRET_KEY=super_secret_jwt_signing_key_change_me_in_production
-JWT_SECRET_KEY=super_secret_jwt_signing_key_change_me_in_production
+# JWT configuration — paste your own generated value
+SECRET_KEY=<paste generated token_urlsafe value>
 
-# Encryption keys
-ENCRYPTION_KEY=c3VwZXJfc2VjcmV0X21hc3Rlcl9rZXlfMzJieXRlcyE=
-VAULT_ENCRYPTION_KEY=c3VwZXJfc2VjcmV0X21hc3Rlcl9rZXlfMzJieXRlcyE=
+# Master encryption key (base64, must decode to exactly 32 bytes)
+ENCRYPTION_KEY=<paste generated base64 value>
 
 # Environment and hosts
+# NOTE: with ENV=production the app REFUSES to start if SECRET_KEY or
+# ENCRYPTION_KEY are missing or left at known development defaults.
 ENV=development
 ALLOWED_ORIGINS=http://localhost:5173,http://127.0.0.1:5173
 DATABASE_URL=sqlite:///./vault.db
 FRONTEND_URL=http://localhost:5173
 BACKEND_URL=http://localhost:8000
+
+# Session cookie: set COOKIE_SAMESITE=none (HTTPS required) if the frontend
+# is served from a different domain than the API in production.
+COOKIE_SAMESITE=lax
 
 # SMTP/Email configuration (Google Workspace / Gmail defaults)
 SMTP_HOST=smtp.gmail.com
@@ -118,6 +135,8 @@ SMTP_PASSWORD=xxxx-xxxx-xxxx-xxxx  # 16-character App Password
 GOOGLE_CLIENT_ID=your-client-id.apps.googleusercontent.com
 GOOGLE_CLIENT_SECRET=your-client-secret
 ```
+
+In development you can omit `SECRET_KEY`/`ENCRYPTION_KEY`; dev-only fallbacks are used (data encrypted with the dev key is only readable with that key — regenerate your vault after switching keys).
 
 ---
 

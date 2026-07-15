@@ -1,5 +1,6 @@
 import React, { useState } from "react";
-import { Eye, EyeOff, Copy, Check, Edit2, Trash2, Share2, ExternalLink, Calendar, ShieldCheck, ShieldAlert, FileText } from "lucide-react";
+import { Eye, EyeOff, Copy, Check, Edit2, Trash2, Share2, ExternalLink, Calendar, ShieldCheck, ShieldAlert, FileText, RefreshCw } from "lucide-react";
+import { api } from "../../utils/api";
 
 interface CredentialCardProps {
   credential: any;
@@ -12,6 +13,21 @@ export default function CredentialCard({ credential, onEdit, onDelete, onShare }
   const [showPassword, setShowPassword] = useState(false);
   const [copiedUser, setCopiedUser] = useState(false);
   const [copiedPass, setCopiedPass] = useState(false);
+  // Passwords are no longer shipped with the listing; fetched on demand
+  const [password, setPassword] = useState<string | null>(null);
+  const [loadingPass, setLoadingPass] = useState(false);
+
+  const fetchPassword = async (): Promise<string> => {
+    if (password !== null) return password;
+    setLoadingPass(true);
+    try {
+      const res = await api.revealPassword(credential.id);
+      setPassword(res.password);
+      return res.password;
+    } finally {
+      setLoadingPass(false);
+    }
+  };
 
   const copyUsername = () => {
     navigator.clipboard.writeText(credential.username);
@@ -19,10 +35,28 @@ export default function CredentialCard({ credential, onEdit, onDelete, onShare }
     setTimeout(() => setCopiedUser(false), 1500);
   };
 
-  const copyPassword = () => {
-    navigator.clipboard.writeText(credential.password);
-    setCopiedPass(true);
-    setTimeout(() => setCopiedPass(false), 1500);
+  const togglePassword = async () => {
+    if (showPassword) {
+      setShowPassword(false);
+      return;
+    }
+    try {
+      await fetchPassword();
+      setShowPassword(true);
+    } catch (err: any) {
+      alert(err.message || "Failed to reveal password");
+    }
+  };
+
+  const copyPassword = async () => {
+    try {
+      const value = await fetchPassword();
+      navigator.clipboard.writeText(value);
+      setCopiedPass(true);
+      setTimeout(() => setCopiedPass(false), 1500);
+    } catch (err: any) {
+      alert(err.message || "Failed to copy password");
+    }
   };
 
   const isOwner = credential.permission === "owner";
@@ -110,16 +144,23 @@ export default function CredentialCard({ credential, onEdit, onDelete, onShare }
             <div className="truncate flex-1">
               <span className="text-[9px] text-slate-500 block uppercase font-semibold tracking-wider">Password</span>
               <span className="font-mono text-slate-200 truncate block tracking-wider font-semibold">
-                {showPassword ? credential.password : "••••••••••••"}
+                {showPassword && password !== null ? password : "••••••••••••"}
               </span>
             </div>
             <div className="flex gap-1 shrink-0">
               <button
-                onClick={() => setShowPassword(!showPassword)}
-                className="text-slate-500 hover:text-slate-300 p-1.5 rounded-lg hover:bg-dark-800/80 transition-all"
+                onClick={togglePassword}
+                disabled={loadingPass}
+                className="text-slate-500 hover:text-slate-300 p-1.5 rounded-lg hover:bg-dark-800/80 transition-all disabled:opacity-50"
                 title={showPassword ? "Hide Password" : "Show Password"}
               >
-                {showPassword ? <EyeOff className="w-3.5 h-3.5" /> : <Eye className="w-3.5 h-3.5" />}
+                {loadingPass ? (
+                  <RefreshCw className="w-3.5 h-3.5 animate-spin" />
+                ) : showPassword ? (
+                  <EyeOff className="w-3.5 h-3.5" />
+                ) : (
+                  <Eye className="w-3.5 h-3.5" />
+                )}
               </button>
               <button
                 onClick={copyPassword}

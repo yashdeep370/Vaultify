@@ -1,8 +1,9 @@
 import os
 import base64
-from datetime import datetime, timedelta
-from typing import Union, Any, Tuple
-from jose import jwt, JWTError
+from datetime import datetime, timedelta, timezone
+from typing import Optional, Tuple, Union, Any
+
+import jwt
 from passlib.context import CryptContext
 from cryptography.hazmat.primitives.ciphers.aead import AESGCM
 from app.config import settings
@@ -49,7 +50,7 @@ def encrypt_password(plaintext_password: str) -> Tuple[str, str]:
     """
     nonce = os.urandom(12)
     ciphertext = aesgcm.encrypt(nonce, plaintext_password.encode('utf-8'), None)
-    
+
     ciphertext_b64 = base64.b64encode(ciphertext).decode('utf-8')
     nonce_b64 = base64.b64encode(nonce).decode('utf-8')
     return ciphertext_b64, nonce_b64
@@ -61,25 +62,37 @@ def decrypt_password(ciphertext_b64: str, nonce_b64: str) -> str:
     """
     ciphertext = base64.b64decode(ciphertext_b64.encode('utf-8'))
     nonce = base64.b64decode(nonce_b64.encode('utf-8'))
-    
+
     plaintext_bytes = aesgcm.decrypt(nonce, ciphertext, None)
     return plaintext_bytes.decode('utf-8')
 
 # --- JWT Tokens ---
 
-def create_access_token(subject: Union[str, Any], expires_delta: timedelta = None) -> str:
+def create_access_token(
+    subject: Union[str, Any],
+    token_version: int = 0,
+    expires_delta: Optional[timedelta] = None,
+) -> str:
+    """
+    Issues a signed JWT. `token_version` is compared against the user's current
+    version on every request, so bumping the version (e.g. after a password
+    reset) revokes all previously issued tokens.
+    """
     if expires_delta:
-        expire = datetime.utcnow() + expires_delta
+        expire = datetime.now(timezone.utc) + expires_delta
     else:
-        expire = datetime.utcnow() + timedelta(minutes=settings.ACCESS_TOKEN_EXPIRE_MINUTES)
-    
-    to_encode = {"exp": expire, "sub": str(subject)}
+        expire = datetime.now(timezone.utc) + timedelta(minutes=settings.ACCESS_TOKEN_EXPIRE_MINUTES)
+
+    to_encode = {"exp": expire, "sub": str(subject), "ver": token_version}
     encoded_jwt = jwt.encode(to_encode, settings.SECRET_KEY, algorithm=settings.ALGORITHM)
     return encoded_jwt
 
-def decode_access_token(token: str) -> Union[str, None]:
+def decode_access_token(token: str) -> Tuple[Optional[str], int]:
+    """
+    Returns (subject, token_version) for a valid token, or (None, 0) otherwise.
+    """
     try:
         payload = jwt.decode(token, settings.SECRET_KEY, algorithms=[settings.ALGORITHM])
-        return payload.get("sub")
-    except JWTError:
-        return None
+        return payload.get("sub"), int(payload.get("ver", 0))
+    except (jwt.PyJWTError, TypeError, ValueError):
+        return None, 0

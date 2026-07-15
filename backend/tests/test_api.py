@@ -88,14 +88,19 @@ def test_credential_vault_operations(client):
     assert create_res.status_code == 201
     cred_id = create_res.json()["id"]
     
-    # 2. List credentials & verify decrypted password
+    # 2. List credentials: bulk listings must NOT contain plaintext passwords
     list_res = client.get("/api/vault/credentials", headers=headers)
     assert list_res.status_code == 200
     credentials = list_res.json()
     assert len(credentials) == 1
     assert credentials[0]["website_name"] == "Google"
-    assert credentials[0]["password"] == "supersecretpassword123"
-    
+    assert credentials[0]["password"] is None
+
+    # 2b. Reveal the password on demand
+    reveal_res = client.get(f"/api/vault/credentials/{cred_id}/password", headers=headers)
+    assert reveal_res.status_code == 200
+    assert reveal_res.json()["password"] == "supersecretpassword123"
+
     # 3. Update credential
     update_res = client.put(f"/api/vault/credentials/{cred_id}", json={
         "website_name": "Google Updated",
@@ -103,11 +108,13 @@ def test_credential_vault_operations(client):
     }, headers=headers)
     assert update_res.status_code == 200
     assert update_res.json()["website_name"] == "Google Updated"
-    
-    # 4. List again to verify update
+
+    # 4. List again to verify update, and reveal the rotated password
     list_res2 = client.get("/api/vault/credentials", headers=headers)
     assert list_res2.json()[0]["website_name"] == "Google Updated"
-    assert list_res2.json()[0]["password"] == "newpassword456"
+    assert list_res2.json()[0]["password"] is None
+    reveal_res2 = client.get(f"/api/vault/credentials/{cred_id}/password", headers=headers)
+    assert reveal_res2.json()["password"] == "newpassword456"
     
     # 5. Delete credential
     delete_res = client.delete(f"/api/vault/credentials/{cred_id}", headers=headers)
@@ -177,3 +184,75 @@ def test_otp_hashing_and_password_reset(client, db_session):
     })
     assert login_res.status_code == 200
     assert "access_token" in login_res.json()
+
+def test_old_tokens_revoked_after_password_reset(client, db_session):
+    client.post("/api/auth/register", json={
+        "name": "Test User",
+        "email": "revoke@example.com",
+        "password": "password123"
+    })
+    login_res = client.post("/api/auth/login", json={
+        "email": "revoke@example.com",
+        "password": "password123"
+    })
+    old_token = login_res.json()["access_token"]
+    headers = {"Authorization": f"Bearer {old_token}"}
+    assert client.get("/api/auth/me", headers=headers).status_code == 200
+
+    # Reset the password via OTP
+    client.post("/api/auth/forgot-password", json={"email": "revoke@example.com"})
+    reset_entry = db_session.query(models.PasswordReset).filter(
+        models.PasswordReset.email == "revoke@example.com"
+    ).first()
+    import os, re
+    emails_dir = os.path.join(os.path.dirname(os.path.dirname(__file__)), "sent_emails")
+    email_files = sorted(f for f in os.listdir(emails_dir) if "revoke@example.com" in f and "Reset" in f)
+    with open(os.path.join(emails_dir, email_files[-1]), "r", encoding="utf-8") as f:
+        raw_otp = re.search(r'\b\d{6}\b', f.read()).group(0)
+    reset_res = client.post("/api/auth/reset-password", json={
+        "email": "revoke@example.com",
+        "otp": raw_otp,
+        "new_password": "brandnewpassword1"
+    })
+    assert reset_res.status_code == 200
+
+    # The pre-reset token must no longer authenticate
+    assert client.get("/api/auth/me", headers=headers).status_code == 401
+
+def test_login_rate_limited(client):
+    client.post("/api/auth/register", json={
+        "name": "Test User",
+        "email": "bruteforce@example.com",
+        "password": "password123"
+    })
+    # Exhaust the 10-attempt window with bad passwords
+    for _ in range(10):
+        res = client.post("/api/auth/login", json={
+            "email": "bruteforce@example.com",
+            "password": "wrongpassword"
+        })
+        assert res.status_code == 400
+    # 11th attempt is throttled
+    res = client.post("/api/auth/login", json={
+        "email": "bruteforce@example.com",
+        "password": "wrongpassword"
+    })
+    assert res.status_code == 429
+
+def test_login_sets_httponly_cookie(client):
+    client.post("/api/auth/register", json={
+        "name": "Test User",
+        "email": "cookie@example.com",
+        "password": "password123"
+    })
+    login_res = client.post("/api/auth/login", json={
+        "email": "cookie@example.com",
+        "password": "password123"
+    })
+    set_cookie = login_res.headers.get("set-cookie", "")
+    assert "vault_session=" in set_cookie
+    assert "HttpOnly" in set_cookie
+    # Cookie-only auth works without a bearer header (TestClient keeps cookies)
+    me_res = client.get("/api/auth/me")
+    assert me_res.status_code == 200
+    assert me_res.json()["email"] == "cookie@example.com"

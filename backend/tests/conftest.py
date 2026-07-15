@@ -6,6 +6,7 @@ from sqlalchemy import create_engine
 from sqlalchemy.orm import sessionmaker
 from fastapi.testclient import TestClient
 
+from app import ratelimit
 from app.database import Base, get_db
 from app.main import app
 
@@ -51,3 +52,10 @@ def db_session(db_engine):
 def client(db_session):
     with TestClient(app) as c:
         yield c
+
+@pytest.fixture(autouse=True)
+def _reset_rate_limits():
+    # The in-memory limiter would otherwise leak attempts across tests
+    ratelimit.reset()
+    yield
+    ratelimit.reset()

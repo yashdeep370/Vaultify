@@ -1,11 +1,25 @@
 from fastapi import FastAPI
 from fastapi.middleware.cors import CORSMiddleware
+from sqlalchemy import inspect, text
 from app.config import settings
 from app.database import engine, Base
 from app.routers import auth, vault, sharing, dashboard, logs, emergency
 
 # Initialize database tables
 Base.metadata.create_all(bind=engine)
+
+def _run_light_migrations():
+    # create_all never alters existing tables, so add columns introduced after
+    # the initial schema here. (A real migration tool like Alembic should
+    # replace this if the schema keeps evolving.)
+    inspector = inspect(engine)
+    if "users" in inspector.get_table_names():
+        user_columns = {col["name"] for col in inspector.get_columns("users")}
+        if "token_version" not in user_columns:
+            with engine.begin() as conn:
+                conn.execute(text("ALTER TABLE users ADD COLUMN token_version INTEGER NOT NULL DEFAULT 0"))
+
+_run_light_migrations()
 
 app = FastAPI(
     title=settings.PROJECT_NAME,

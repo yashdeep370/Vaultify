@@ -4,7 +4,7 @@ import { api, API_BASE } from "../../utils/api";
 import { motion } from "motion/react";
 
 interface LoginProps {
-  onLoginSuccess: (tokenData: { token: string; name: string; email: string; id: number }) => void;
+  onLoginSuccess: (user: { name: string; email: string; id: number }) => void;
   onNavigateToRegister: () => void;
 }
 
@@ -19,6 +19,7 @@ export default function Login({ onLoginSuccess, onNavigateToRegister }: LoginPro
   
   // Forgot/Reset state
   const [otp, setOtp] = useState("");
+  const [resetCode2fa, setResetCode2fa] = useState("");
   const [newPassword, setNewPassword] = useState("");
   const [confirmPassword, setConfirmPassword] = useState("");
   const [statusMessage, setStatusMessage] = useState<string | null>(null);
@@ -40,13 +41,13 @@ export default function Login({ onLoginSuccess, onNavigateToRegister }: LoginPro
         setIs2FARequired(true);
         setError(null);
       } else {
-        localStorage.setItem("token", data.access_token);
+        // The session token is delivered as an httpOnly cookie; only
+        // non-sensitive display info is persisted for the UI.
         localStorage.setItem("userName", data.name);
         localStorage.setItem("userEmail", data.email);
         localStorage.setItem("userId", String(data.user_id));
-        
+
         onLoginSuccess({
-          token: data.access_token,
           name: data.name,
           email: data.email,
           id: data.user_id,
@@ -93,13 +94,14 @@ export default function Login({ onLoginSuccess, onNavigateToRegister }: LoginPro
 
     setLoading(true);
     try {
-      const res = await api.resetPassword(email, otp, newPassword);
+      const res = await api.resetPassword(email, otp, newPassword, resetCode2fa || undefined);
       setStatusMessage("Master password successfully reset! Please login.");
       setMode("login");
       setPassword("");
       setNewPassword("");
       setConfirmPassword("");
       setOtp("");
+      setResetCode2fa("");
     } catch (err: any) {
       setError(err.message || "Failed to reset password.");
     } finally {
@@ -328,6 +330,26 @@ export default function Login({ onLoginSuccess, onNavigateToRegister }: LoginPro
                 placeholder="Enter 6-digit OTP"
                 value={otp}
                 onChange={(e) => setOtp(e.target.value)}
+                maxLength={6}
+                pattern="\d{6}"
+                className="w-full pl-10 pr-4 py-2 rounded-xl glass-input text-xs text-center font-mono font-bold tracking-widest"
+              />
+            </div>
+          </div>
+
+          <div>
+            <label className="block text-xs font-semibold text-slate-400 mb-1.5 uppercase tracking-wider">
+              2FA Code (only if enabled)
+            </label>
+            <div className="relative">
+              <span className="absolute inset-y-0 left-0 pl-3 flex items-center text-slate-500 pointer-events-none">
+                <KeyRound className="w-4.5 h-4.5" />
+              </span>
+              <input
+                type="text"
+                placeholder="Authenticator code (if 2FA is on)"
+                value={resetCode2fa}
+                onChange={(e) => setResetCode2fa(e.target.value)}
                 maxLength={6}
                 pattern="\d{6}"
                 className="w-full pl-10 pr-4 py-2 rounded-xl glass-input text-xs text-center font-mono font-bold tracking-widest"

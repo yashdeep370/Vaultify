@@ -110,8 +110,10 @@ def run_tests():
     }, token=token1)
     cred_id = cred["id"]
     assert cred["website_name"] == "Google"
-    assert cred["password"] == "supersecretpassword"
-    print("[SUCCESS] Credential added successfully.")
+    # Responses never include plaintext; verify via the reveal endpoint
+    reveal = make_request(f"/vault/credentials/{cred_id}/password", "GET", token=token1)
+    assert reveal["password"] == "supersecretpassword"
+    print("[SUCCESS] Credential added successfully (password reveal verified).")
     
     # 3. Configure Emergency Access Contact (User 2 is contact, wait_days = 0)
     print(f"\n5. User 1 nominating User 2 ({email2}) as Emergency Contact (Wait: 0 days)...")
@@ -171,9 +173,11 @@ def run_tests():
     creds2 = make_request("/vault/credentials", "GET", token=token2)
     assert len(creds2) == 1, "User 2 should now have decrypted emergency access!"
     assert creds2[0]["website_name"] == "Google"
-    assert creds2[0]["password"] == "supersecretpassword"
+    assert creds2[0]["password"] is None, "Listings must not include plaintext passwords!"
     assert creds2[0]["permission"] == "emergency"
-    print("[SUCCESS] Success! Decrypted emergency credential recovered: Google/tester_yash")
+    reveal2 = make_request(f"/vault/credentials/{creds2[0]['id']}/password", "GET", token=token2)
+    assert reveal2["password"] == "supersecretpassword"
+    print("[SUCCESS] Success! Emergency credential recovered via reveal endpoint: Google/tester_yash")
     
     # 4. User 1 performs VETO of User 2's active claim
     print("\n12. User 1 vetoing the active emergency claim...")

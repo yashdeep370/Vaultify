@@ -1,21 +1,14 @@
-export const API_BASE = (import.meta.env.VITE_API_BASE as string) || "http://127.0.0.1:8000/api";
-
-function getHeaders() {
-  const token = localStorage.getItem("token");
-  const headers: Record<string, string> = {
-    "Content-Type": "application/json",
-  };
-  if (token) {
-    headers["Authorization"] = `Bearer ${token}`;
-  }
-  return headers;
-}
+// In development the Vite proxy forwards /api to the backend so the session
+// cookie stays first-party. Override with VITE_API_BASE for other setups.
+export const API_BASE = (import.meta.env.VITE_API_BASE as string) || "/api";
 
 async function request<T>(path: string, options: RequestInit = {}): Promise<T> {
   const res = await fetch(`${API_BASE}${path}`, {
     ...options,
+    // Auth uses an httpOnly session cookie (never readable from JS)
+    credentials: "include",
     headers: {
-      ...getHeaders(),
+      "Content-Type": "application/json",
       ...options.headers,
     },
   });
@@ -77,6 +70,20 @@ export const api = {
     return request<any>("/auth/me");
   },
 
+  async logout() {
+    return request<any>("/auth/logout", {
+      method: "POST",
+    });
+  },
+
+  // Exchanges the one-time code from the Google OAuth redirect for a session
+  async googleExchange(code: string) {
+    return request<any>("/auth/google/exchange", {
+      method: "POST",
+      body: JSON.stringify({ code }),
+    });
+  },
+
   // --- Vault ---
   async getCredentials() {
     return request<any[]>("/vault/credentials");
@@ -100,6 +107,11 @@ export const api = {
     return request<any>(`/vault/credentials/${id}`, {
       method: "DELETE",
     });
+  },
+
+  // Listings never include passwords; reveal each one on demand
+  async revealPassword(id: number) {
+    return request<{ password: string }>(`/vault/credentials/${id}/password`);
   },
 
   // --- Sharing ---
@@ -147,10 +159,10 @@ export const api = {
     });
   },
 
-  async resetPassword(email: string, otp: string, newPassword: string) {
+  async resetPassword(email: string, otp: string, newPassword: string, code2fa?: string) {
     return request<any>("/auth/reset-password", {
       method: "POST",
-      body: JSON.stringify({ email, otp, new_password: newPassword }),
+      body: JSON.stringify({ email, otp, new_password: newPassword, code2fa: code2fa || undefined }),
     });
   },
 

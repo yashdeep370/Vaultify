@@ -9,6 +9,7 @@ sys.path.append(os.path.dirname(os.path.abspath(__file__)))
 
 from app.database import SessionLocal, engine, Base
 from app import models, security
+from app.utils import utcnow
 
 def seed_database():
     print("[SEED] Resetting database tables...")
@@ -68,8 +69,8 @@ def seed_database():
             password_nonce=nonce1,
             notes="Primary developer GitHub key.",
             tags="Work,Dev",
-            created_at=datetime.datetime.utcnow(),
-            updated_at=datetime.datetime.utcnow()
+            created_at=utcnow(),
+            updated_at=utcnow()
         )
         
         # 2.2. A weak password
@@ -84,8 +85,8 @@ def seed_database():
             password_nonce=nonce2,
             notes="Savings account - weak password!",
             tags="Finance",
-            created_at=datetime.datetime.utcnow(),
-            updated_at=datetime.datetime.utcnow()
+            created_at=utcnow(),
+            updated_at=utcnow()
         )
         
         # 2.3. Reused password A (Netflix)
@@ -100,8 +101,8 @@ def seed_database():
             password_nonce=nonce3,
             notes="Shared streaming account.",
             tags="Entertainment,Personal",
-            created_at=datetime.datetime.utcnow(),
-            updated_at=datetime.datetime.utcnow()
+            created_at=utcnow(),
+            updated_at=utcnow()
         )
         
         # 2.4. Reused password B (Hulu)
@@ -116,13 +117,13 @@ def seed_database():
             password_nonce=nonce4,
             notes="Shared streaming account.",
             tags="Entertainment,Personal",
-            created_at=datetime.datetime.utcnow(),
-            updated_at=datetime.datetime.utcnow()
+            created_at=utcnow(),
+            updated_at=utcnow()
         )
         
         # 2.5. An old password updated 120 days ago
         enc_pass5, nonce5 = security.encrypt_password("oldPasscode#908")
-        old_date = datetime.datetime.utcnow() - datetime.timedelta(days=120)
+        old_date = utcnow() - datetime.timedelta(days=120)
         cred_gmail = models.Credential(
             owner_id=admin_user.id,
             website_name="Old Gmail Account",
@@ -149,8 +150,8 @@ def seed_database():
             password_nonce=nonce6,
             notes="Corporate AWS Console root access keys.",
             tags="Work,Dev,Cloud",
-            created_at=datetime.datetime.utcnow(),
-            updated_at=datetime.datetime.utcnow()
+            created_at=utcnow(),
+            updated_at=utcnow()
         )
         
         db.add_all([cred_github, cred_chase, cred_netflix, cred_hulu, cred_gmail, cred_aws])

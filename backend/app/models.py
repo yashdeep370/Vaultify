@@ -1,10 +1,9 @@
-import datetime
-
 # pyrefly: ignore [missing-import]
-from sqlalchemy import Column, Integer, String, Text, DateTime, ForeignKey, Enum, Boolean
+from sqlalchemy import Column, Integer, String, Text, DateTime, ForeignKey, Enum, Boolean, UniqueConstraint
 # pyrefly: ignore [missing-import]
 from sqlalchemy.orm import relationship
 from app.database import Base
+from app.utils import utcnow
 
 class User(Base):
     __tablename__ = "users"
@@ -16,10 +15,12 @@ class User(Base):
     phone_number = Column(String, nullable=True)
     totp_secret = Column(String, nullable=True)  # For 2FA
     is_2fa_enabled = Column(Boolean, default=False)
-    last_active = Column(DateTime, default=datetime.datetime.utcnow)
+    # Bumped on password reset to revoke all previously issued JWTs
+    token_version = Column(Integer, default=0, nullable=False)
+    last_active = Column(DateTime, default=utcnow)
     last_login_ip = Column(String, nullable=True)
     last_login_ua = Column(String, nullable=True)
-    created_at = Column(DateTime, default=datetime.datetime.utcnow)
+    created_at = Column(DateTime, default=utcnow)
 
     # Relationships
     credentials = relationship("Credential", back_populates="owner", cascade="all, delete-orphan")
@@ -38,8 +39,8 @@ class Credential(Base):
     password_nonce = Column(String, nullable=False)  # IV/Nonce for AES-GCM
     notes = Column(Text, nullable=True)
     tags = Column(String, nullable=True)  # Comma-separated tags, e.g., "work,aws"
-    created_at = Column(DateTime, default=datetime.datetime.utcnow)
-    updated_at = Column(DateTime, default=datetime.datetime.utcnow, onupdate=datetime.datetime.utcnow)
+    created_at = Column(DateTime, default=utcnow)
+    updated_at = Column(DateTime, default=utcnow, onupdate=utcnow)
 
     # Relationships
     owner = relationship("User", back_populates="credentials")
@@ -47,12 +48,15 @@ class Credential(Base):
 
 class Share(Base):
     __tablename__ = "shares"
+    __table_args__ = (
+        UniqueConstraint("credential_id", "shared_to_user_id", name="uq_share_credential_recipient"),
+    )
 
     id = Column(Integer, primary_key=True, index=True)
     credential_id = Column(Integer, ForeignKey("credentials.id", ondelete="CASCADE"), nullable=False)
     shared_to_user_id = Column(Integer, ForeignKey("users.id", ondelete="CASCADE"), nullable=False)
     permission = Column(String, default="view")  # "view" or "edit"
-    shared_at = Column(DateTime, default=datetime.datetime.utcnow)
+    shared_at = Column(DateTime, default=utcnow)
 
     # Relationships
     credential = relationship("Credential", back_populates="shares")
@@ -64,7 +68,7 @@ class ActivityLog(Base):
     id = Column(Integer, primary_key=True, index=True)
     user_id = Column(Integer, ForeignKey("users.id", ondelete="CASCADE"), nullable=False)
     action = Column(String, nullable=False)
-    timestamp = Column(DateTime, default=datetime.datetime.utcnow)
+    timestamp = Column(DateTime, default=utcnow)
 
     # Relationships
     user = relationship("User", back_populates="logs")
@@ -77,7 +81,7 @@ class PasswordReset(Base):
     otp = Column(String, nullable=False)
     expires_at = Column(DateTime, nullable=False)
     is_used = Column(Boolean, default=False)
-    created_at = Column(DateTime, default=datetime.datetime.utcnow)
+    created_at = Column(DateTime, default=utcnow)
 
 class EmergencyContact(Base):
     __tablename__ = "emergency_contacts"
@@ -89,7 +93,7 @@ class EmergencyContact(Base):
     wait_days = Column(Integer, default=30)
     status = Column(String, default="pending")  # "pending", "approved"
     access_requested_at = Column(DateTime, nullable=True)  # Set when contact requests access
-    created_at = Column(DateTime, default=datetime.datetime.utcnow)
+    created_at = Column(DateTime, default=utcnow)
 
     # Relationships
     owner = relationship("User", foreign_keys=[owner_id])

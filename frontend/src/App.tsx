@@ -13,7 +13,6 @@ import EmergencyAccess from "./components/Vault/EmergencyAccess";
 import { motion } from "motion/react";
 
 interface UserInfo {
-  token: string;
   name: string;
   email: string;
   id: number;
@@ -45,36 +44,44 @@ export default function App() {
   const [error2FA, setError2FA] = useState<string | null>(null);
   const [loading2FA, setLoading2FA] = useState(false);
 
-  // Check login on mount (including Google OAuth parameters)
+  const persistAuth = (user: UserInfo) => {
+    // Only non-sensitive display info is stored; the session itself lives in
+    // an httpOnly cookie that JS can't read.
+    localStorage.setItem("userName", user.name);
+    localStorage.setItem("userEmail", user.email);
+    localStorage.setItem("userId", String(user.id));
+    setAuth(user);
+  };
+
+  // Check login on mount (including the Google OAuth one-time login code)
   useEffect(() => {
     const params = new URLSearchParams(window.location.search);
-    const urlToken = params.get("token");
-    const urlName = params.get("name");
-    const urlEmail = params.get("email");
-    const urlId = params.get("id");
+    const loginCode = params.get("login_code");
 
-    if (urlToken && urlName && urlEmail && urlId) {
-      localStorage.setItem("token", urlToken);
-      localStorage.setItem("userName", urlName);
-      localStorage.setItem("userEmail", urlEmail);
-      localStorage.setItem("userId", urlId);
-
+    if (loginCode) {
       // Clean up URL query parameters from browser address bar
       window.history.replaceState({}, document.title, "/");
-
-      setAuth({ token: urlToken, name: urlName, email: urlEmail, id: Number(urlId) });
-      check2FAStatus();
+      api
+        .googleExchange(loginCode)
+        .then((data) => {
+          persistAuth({ name: data.name, email: data.email, id: data.user_id });
+        })
+        .catch((err) => {
+          console.error("Google sign-in exchange failed", err);
+        });
       return;
     }
 
-    const token = localStorage.getItem("token");
     const name = localStorage.getItem("userName");
     const email = localStorage.getItem("userEmail");
     const id = localStorage.getItem("userId");
 
-    if (token && name && email && id) {
-      setAuth({ token, name, email, id: Number(id) });
-      check2FAStatus();
+    if (name && email && id) {
+      // Confirm the session cookie is still valid before restoring the UI
+      api
+        .getMe()
+        .then(() => setAuth({ name, email, id: Number(id) }))
+        .catch(() => localStorage.clear());
     }
   }, []);
 
@@ -118,6 +125,9 @@ export default function App() {
   };
 
   const handleLogout = () => {
+    api.logout().catch(() => {
+      // Session cookie is cleared server-side; ignore network errors
+    });
     localStorage.clear();
     setAuth(null);
     setCredentials([]);

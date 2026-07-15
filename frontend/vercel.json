@@ -1,0 +1,8 @@
+{
+  "rewrites": [
+    {
+      "source": "/api/:path*",
+      "destination": "https://vaultify-backend-b1ua.onrender.com/api/:path*"
+    }
+  ]
+}

@@ -41,6 +41,9 @@ class Setup2FAResponse(BaseModel):
 class Verify2FARequest(BaseModel):
     code: str
 
+class GoogleExchangeRequest(BaseModel):
+    code: str
+
 # --- Credential Schemas ---
 
 class CredentialCreate(BaseModel):
@@ -69,7 +72,9 @@ class CredentialResponse(BaseModel):
     url: Optional[str] = None
     username: str
     email: Optional[str] = None
-    password: str  # Decrypted for authorized client
+    # Never populated in bulk listings; fetch on demand via
+    # GET /vault/credentials/{id}/password
+    password: Optional[str] = None
     notes: Optional[str] = None
     tags: Optional[str] = None
     created_at: datetime
@@ -129,6 +134,10 @@ class PasswordResetConfirm(BaseModel):
     email: EmailStr
     otp: str = Field(..., min_length=6, max_length=6)
     new_password: str = Field(..., min_length=8)
+    code2fa: Optional[str] = None  # Required when the account has 2FA enabled
+
+class RevealPasswordResponse(BaseModel):
+    password: str
 
 class EmergencyContactCreate(BaseModel):
     contact_email: EmailStr
