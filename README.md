@@ -125,7 +125,14 @@ BACKEND_URL=http://localhost:8000
 # is served from a different domain than the API in production.
 COOKIE_SAMESITE=lax
 
-# SMTP/Email configuration (Google Workspace / Gmail defaults)
+# Email delivery — Brevo HTTPS API (preferred on cloud hosts like Render's
+# free tier, which block outbound SMTP ports). Sender must be verified in
+# Brevo; defaults to SMTP_USER when EMAIL_FROM is empty.
+BREVO_API_KEY=
+EMAIL_FROM=
+EMAIL_FROM_NAME=Vaultify
+
+# SMTP fallback (used when BREVO_API_KEY is empty; fine for local dev)
 SMTP_HOST=smtp.gmail.com
 SMTP_PORT=587
 SMTP_USER=yash@company.com

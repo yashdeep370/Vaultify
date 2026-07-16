@@ -166,20 +166,60 @@ def generate_html_content(template_name: str, context: dict) -> str:
         
     return header + content + footer
 
+def _send_via_brevo(to_email: str, subject: str, html_content: str) -> bool:
+    """
+    Sends the email through Brevo's HTTPS API (port 443). Used when
+    BREVO_API_KEY is configured — cloud hosts like Render's free tier block
+    outbound SMTP ports, but HTTPS always works.
+    Returns True on success.
+    """
+    import httpx
+
+    sender_email = settings.EMAIL_FROM or settings.SMTP_USER
+    if not sender_email:
+        print("[ERROR] [Email Brevo] No sender address configured (set EMAIL_FROM or SMTP_USER).")
+        return False
+
+    try:
+        res = httpx.post(
+            "https://api.brevo.com/v3/smtp/email",
+            headers={
+                "api-key": settings.BREVO_API_KEY,
+                "Content-Type": "application/json",
+                "Accept": "application/json",
+            },
+            json={
+                "sender": {"name": settings.EMAIL_FROM_NAME, "email": sender_email},
+                "to": [{"email": to_email}],
+                "subject": subject,
+                "htmlContent": html_content,
+            },
+            timeout=15,
+        )
+        if res.status_code in (200, 201, 202):
+            print(f"[Email Brevo] Dispatched email notification to {to_email} successfully")
+            return True
+        print(f"[ERROR] [Email Brevo] API returned {res.status_code}: {res.text}")
+        return False
+    except Exception as e:
+        print(f"[ERROR] [Email Brevo] Failed to dispatch email to {to_email}: {str(e)}")
+        return False
+
 def send_email_notification(to_email: str, subject: str, template_name: str, context: dict):
     """
     Constructs and sends an email.
     Writes the email to local directory sent_emails/ as HTML for validation.
-    Optionally routes to real SMTP server if keys are present.
+    Routes real delivery through the Brevo HTTPS API when BREVO_API_KEY is
+    set, otherwise falls back to SMTP if credentials are present.
     """
     html_content = generate_html_content(template_name, context)
-    
+
     # 1. Save to local folder sandbox
     timestamp = datetime.datetime.now().strftime("%Y%m%d_%H%M%S")
     safe_subject = subject.replace(" ", "_").replace(":", "").replace("/", "")
     filename = f"{timestamp}_{to_email}_{safe_subject}.html"
     filepath = os.path.join(EMAILS_DIR, filename)
-    
+
     try:
         with open(filepath, "w", encoding="utf-8") as f:
             f.write(html_content)
@@ -187,7 +227,13 @@ def send_email_notification(to_email: str, subject: str, template_name: str, con
     except Exception as e:
         print(f"[ERROR] Failed to write email to sandbox log: {str(e)}")
 
-    # 2. Check for SMTP keys to route real emails
+    # 2. Prefer the Brevo HTTPS API when configured
+    if settings.BREVO_API_KEY:
+        if _send_via_brevo(to_email, subject, html_content):
+            return
+        # Delivery failed — fall through and let SMTP try as a last resort
+
+    # 3. Check for SMTP keys to route real emails
     smtp_host = settings.SMTP_HOST
     smtp_port = settings.SMTP_PORT
     smtp_user = settings.SMTP_USER

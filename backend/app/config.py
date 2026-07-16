@@ -49,6 +49,13 @@ class Settings(BaseSettings):
     SMTP_USER: str = ""
     SMTP_PASSWORD: str = ""
 
+    # Brevo HTTPS email API (preferred when set — works on hosts that block
+    # outbound SMTP ports, e.g. Render's free tier). Sender must be a
+    # Brevo-verified address; defaults to SMTP_USER if EMAIL_FROM is empty.
+    BREVO_API_KEY: str = ""
+    EMAIL_FROM: str = ""
+    EMAIL_FROM_NAME: str = "Vaultify"
+
     # Google OAuth2 Credentials
     GOOGLE_CLIENT_ID: str = ""
     GOOGLE_CLIENT_SECRET: str = ""
